@@ -836,6 +836,10 @@ namespace config {
 
     bool_f(vars, "mdns_discovery", sunshine.mdns_discovery);
     string_restricted_f(vars, "startup_layout", sunshine.startup_layout, {"physical"sv, "virtual"sv});
+    // plank-display-prepare owns the virtual output binding before Xorg starts.
+    // Consume it here so the media worker accepts the shared configuration.
+    std::string display_prepare_virtual_outputs;
+    string_f(vars, "virtual_outputs", display_prepare_virtual_outputs);
 
     int port = sunshine.port;
     int_between_f(vars, "port"s, port, {1024 - nvhttp::PORT_HTTPS, 65535});

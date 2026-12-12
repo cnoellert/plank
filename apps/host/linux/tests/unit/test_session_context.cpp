@@ -219,6 +219,17 @@ TEST(SessionContext, ReadsSecondaryVisibilityFromOwnedOverlay) {
               std::string {prefix} +
               "  Option \"MetaModes\" \"DFP-0: 4096x2160 +0+0, DFP-2: 1024x2160 +4096+0\"\n"),
             true);
+  EXPECT_EQ(session::secondary_output_visible_from_overlay(
+              std::string {prefix} +
+              "  Option \"MetaModes\" \"DFP-1: 3840x2160 +0+0, DFP-3: NULL\"\n"),
+            false);
+  EXPECT_EQ(session::secondary_output_visible_from_overlay(
+              std::string {prefix} +
+              "  Option \"MetaModes\" \"DFP-1: 2560x1440 +1920+0, DFP-3: 1920x1200 +0+0\"\n"),
+            true);
+  EXPECT_FALSE(session::secondary_output_visible_from_overlay(
+                 std::string {prefix} + "  Option \"MetaModes\" \"DFP-1: 1920x1080 +0+0\"\n")
+                 .has_value());
   EXPECT_FALSE(session::secondary_output_visible_from_overlay(
                  "# foreign configuration\nOption \"MetaModes\" \"DFP-2: NULL\"\n")
                  .has_value());

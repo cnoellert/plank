@@ -5,6 +5,7 @@ set -euo pipefail
 config_file=/etc/plank/host.conf
 output_file=/etc/X11/xorg.conf.d/99-plank-headless.conf
 edid_dir=/usr/share/plank/display
+xorg_log_dir=/var/log
 cleanup_only=false
 requested_layout=
 requested_mode_1=
@@ -13,7 +14,7 @@ requested_primary_output=-1
 primary_output_supplied=false
 
 usage() {
-  echo "usage: $0 [--cleanup] [--config FILE] [--output FILE] [--edid-dir DIRECTORY] [--layout LAYOUT --mode-1 MODE [--mode-2 MODE] [--primary-output 0|1]]" >&2
+  echo "usage: $0 [--cleanup] [--config FILE] [--output FILE] [--edid-dir DIRECTORY] [--xorg-log-dir DIRECTORY] [--layout LAYOUT --mode-1 MODE [--mode-2 MODE] [--primary-output 0|1]]" >&2
 }
 
 while (($#)); do
@@ -35,6 +36,11 @@ while (($#)); do
     --edid-dir)
       (($# >= 2)) || { usage; exit 2; }
       edid_dir=$2
+      shift 2
+      ;;
+    --xorg-log-dir)
+      (($# >= 2)) || { usage; exit 2; }
+      xorg_log_dir=$2
       shift 2
       ;;
     --layout)
@@ -65,12 +71,12 @@ while (($#)); do
   esac
 done
 
-[[ $output_file = /* && $edid_dir = /* ]] || {
+[[ $output_file = /* && $edid_dir = /* && $xorg_log_dir = /* ]] || {
   echo "PLANK display paths must be absolute" >&2
   exit 1
 }
 
-startup_policy=$(awk '
+display_settings=$(awk '
   function trim(value) {
     sub(/^[[:space:]]+/, "", value)
     sub(/[[:space:]]+$/, "", value)
@@ -92,7 +98,7 @@ startup_policy=$(awk '
     }
     key = trim(substr($0, 1, separator - 1))
     value = trim(substr($0, separator + 1))
-    if (key != "startup_layout") {
+    if (key != "startup_layout" && key != "virtual_outputs") {
       print "unknown [display] option: " key > "/dev/stderr"
       exit 1
     }
@@ -105,8 +111,15 @@ startup_policy=$(awk '
   END {
     if (!values["startup_layout"]) values["startup_layout"] = "physical"
     print values["startup_layout"]
+    print values["virtual_outputs"]
   }
 ' "$config_file") || exit 1
+# Command substitution drops the trailing empty line of an unset option.
+startup_policy=${display_settings%%$'\n'*}
+configured_virtual_outputs=
+if [[ $display_settings == *$'\n'* ]]; then
+  configured_virtual_outputs=${display_settings#*$'\n'}
+fi
 
 case $startup_policy in
   physical|virtual) ;;
@@ -254,6 +267,66 @@ for edid_name in "${required_edids[@]}"; do
   }
 done
 
+# The two virtual outputs must be DisplayPort display devices. NVIDIA numbers
+# DFPs per board: workstation boards report DFP-0/DFP-2 as Internal
+# DisplayPort, while GeForce boards such as AD102 report DFP-0/DFP-2 as
+# Internal TMDS and DFP-1/DFP-3 as DisplayPort. Bound to TMDS at depth 30, the
+# driver validates against HDMI bandwidth and silently drops every mode above
+# 2048x1152. This script runs before the display manager, so no X server is
+# available to query; read the connector classes from the newest NVIDIA Xorg
+# log instead. That log describes the previous boot, so a first boot, a GPU
+# change or an unusual board can set [display] virtual_outputs explicitly.
+default_virtual_outputs="DFP-0, DFP-2"
+
+newest_xorg_log() {
+  local candidate newest=
+  for candidate in "${xorg_log_dir}"/Xorg.*.log; do
+    [[ -f $candidate && -r $candidate ]] || continue
+    if [[ -z $newest || $candidate -nt $newest ]]; then
+      newest=$candidate
+    fi
+  done
+  [[ -n $newest ]] && printf '%s\n' "$newest"
+}
+
+detect_displayport_outputs() {
+  local log_file=$1
+  # Keep the two lowest-numbered DisplayPort DFPs so boards that already
+  # report DFP-0/DFP-2 as DisplayPort keep their existing binding.
+  grep -oE 'DFP-[0-9]+\)?: Internal DisplayPort' -- "$log_file" 2>/dev/null |
+    grep -oE '[0-9]+' | sort -n -u |
+    awk 'NR <= 2 { index_of[NR] = $0 } END { if (NR >= 2) print "DFP-" index_of[1] ", DFP-" index_of[2] }'
+}
+
+virtual_outputs_source=
+if [[ -n $configured_virtual_outputs ]]; then
+  virtual_outputs=$configured_virtual_outputs
+  virtual_outputs_source="display.virtual_outputs"
+else
+  virtual_outputs=
+  xorg_log=$(newest_xorg_log) || xorg_log=
+  if [[ -n $xorg_log ]]; then
+    virtual_outputs=$(detect_displayport_outputs "$xorg_log") || virtual_outputs=
+    virtual_outputs_source="DisplayPort DFPs in ${xorg_log}"
+  fi
+  if [[ -z $virtual_outputs ]]; then
+    virtual_outputs=$default_virtual_outputs
+    echo "PLANK found no two DisplayPort DFPs in an Xorg log under ${xorg_log_dir}; using ${default_virtual_outputs}. If larger modes fail, set [display] virtual_outputs." >&2
+    virtual_outputs_source="default"
+  fi
+fi
+[[ $virtual_outputs =~ ^(DFP-[0-9]+),\ ?(DFP-[0-9]+)$ ]] || {
+  echo "invalid display.virtual_outputs (expected two DFPs such as \"DFP-1, DFP-3\"): ${virtual_outputs}" >&2
+  exit 1
+}
+output_1=${BASH_REMATCH[1]}
+output_2=${BASH_REMATCH[2]}
+[[ $output_1 != "$output_2" ]] || {
+  echo "display.virtual_outputs must name two different DFPs: ${virtual_outputs}" >&2
+  exit 1
+}
+echo "PLANK virtual outputs: ${output_1}, ${output_2} (${virtual_outputs_source})"
+
 # NVIDIA constrains later RandR MetaModes to the boot-time X screen's virtual
 # dimensions even though xrandr advertises a larger protocol maximum. Reserve
 # enough space for two qualified 4096-wide virtual displays so a live
@@ -267,18 +340,18 @@ if [[ $active_layout == single ]]; then
   # Keep the second virtual connector available to Xorg but inactive. The host
   # supervisor marks it non-desktop after Xorg starts, hiding it from GNOME
   # until a dual-layout request hot-plugs it through XRandR.
-  connected_monitors="DFP-0, DFP-2"
-  custom_edid="DFP-0:${edid_dir}/virtual-1.edid; DFP-2:${edid_dir}/virtual-2.edid"
-  metamodes="DFP-0: ${output_mode_1} +0+0, DFP-2: NULL"
+  connected_monitors="${output_1}, ${output_2}"
+  custom_edid="${output_1}:${edid_dir}/virtual-1.edid; ${output_2}:${edid_dir}/virtual-2.edid"
+  metamodes="${output_1}: ${output_mode_1} +0+0, ${output_2}: NULL"
 else
-  connected_monitors="DFP-0, DFP-2"
-  custom_edid="DFP-0:${edid_dir}/virtual-1.edid; DFP-2:${edid_dir}/virtual-2.edid"
+  connected_monitors="${output_1}, ${output_2}"
+  custom_edid="${output_1}:${edid_dir}/virtual-1.edid; ${output_2}:${edid_dir}/virtual-2.edid"
   if [[ $requested_primary_output == 1 ]]; then
     # Keep the primary connector first even when it sits on the right. Flame
     # uses this order to choose its main UI after Xorg restarts.
-    metamodes="DFP-0: ${output_mode_2} +${output_1_width}+0, DFP-2: ${output_mode_1} +0+0"
+    metamodes="${output_1}: ${output_mode_2} +${output_1_width}+0, ${output_2}: ${output_mode_1} +0+0"
   else
-    metamodes="DFP-0: ${output_mode_1} +0+0, DFP-2: ${output_mode_2} +${output_1_width}+0"
+    metamodes="${output_1}: ${output_mode_1} +0+0, ${output_2}: ${output_mode_2} +${output_1_width}+0"
   fi
 fi
 
@@ -312,7 +385,7 @@ Section "Device"
     Option "UseDisplayDevice" "${connected_monitors}"
     Option "CustomEDID" "${custom_edid}"
     Option "MetaModes" "${metamodes}"
-    Option "nvidiaXineramaInfoOrder" "DFP-0, DFP-2"
+    Option "nvidiaXineramaInfoOrder" "${connected_monitors}"
     Option "HardDPMS" "False"
     Option "Interactive" "False"
 EndSection

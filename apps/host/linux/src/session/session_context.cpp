@@ -589,9 +589,18 @@ namespace plank::session {
       line_end == std::string_view::npos ? overlay.size() - option_offset :
                                            line_end - option_offset
     );
-    if (line.find("DFP-2: NULL") != std::string_view::npos) return false;
-    if (line.find("DFP-2:") != std::string_view::npos) return true;
-    return std::nullopt;
+    // The secondary virtual output is the second DFP in MetaModes. Its index
+    // depends on the board (DFP-2 on workstation boards, DFP-3 on GeForce).
+    constexpr std::string_view output_prefix = "DFP-";
+    const auto first_output = line.find(output_prefix);
+    if (first_output == std::string_view::npos) return std::nullopt;
+    const auto second_output = line.find(output_prefix, first_output + output_prefix.size());
+    if (second_output == std::string_view::npos) return std::nullopt;
+    const auto separator = line.find(':', second_output);
+    if (separator == std::string_view::npos) return std::nullopt;
+    const auto value_start = line.find_first_not_of(' ', separator + 1);
+    if (value_start == std::string_view::npos) return std::nullopt;
+    return !line.substr(value_start).starts_with("NULL");
   }
 
   startup_layout_t configured_startup_layout(std::string_view config_path) {

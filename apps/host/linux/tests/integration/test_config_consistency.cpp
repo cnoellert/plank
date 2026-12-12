@@ -139,6 +139,7 @@ TEST(ConfigConsistencyTest, RuntimeOptionsMatchPlankProductPolicy) {
     "port",
     "publish_session_user",
     "startup_layout",
+    "virtual_outputs",
     "mdns_discovery",
     "host_name",
   };

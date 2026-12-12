@@ -138,6 +138,18 @@ connected displays. `virtual` prepares one internal 1920x1080 login output;
 the authenticated bookmark then supplies the active virtual layout. Default:
 `physical`.
 
+### virtual_outputs
+
+Optional pair of NVIDIA display devices that carry the two virtual outputs when
+`startup_layout = virtual`, written as `DFP-1, DFP-3`. Both must be DisplayPort
+devices: bound to a TMDS device at depth 30, the driver validates against HDMI
+bandwidth and drops every mode above 2048x1152. When empty, the display helper
+reads the newest `/var/log/Xorg.*.log` and uses the two lowest-numbered DFPs
+reported as `Internal DisplayPort`, falling back to `DFP-0, DFP-2`. Workstation
+boards usually report `DFP-0, DFP-2`; GeForce boards usually report
+`DFP-1, DFP-3`. Set it explicitly for the first boot of a new GPU, because the
+log describes the previous boot. A change is applied on reboot.
+
 ### adapter_name
 
 Optional GPU/display adapter selector for multi-GPU hosts. Empty uses automatic
