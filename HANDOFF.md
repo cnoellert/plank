@@ -36,23 +36,36 @@ before publishing. The 1.7.8 downloads and signed checksums are unchanged.
 
 ### 1.8.2 Linux Host display recovery candidate
 
-[Rocky build 49955987643](https://github.com/cnoellert/plank/actions/runs/49955987643)
-passed on `a86f46e72f4fe9eefdc46098a76697e3fad6ed08`, based on
-`v1.8.2` at `36d49071c26ec72b4f2ecd24b347605fb08506eb`. This carries the
-[verified live rollback](docs/development/investigations/linux-virtual-display-rollback.md)
-into the consolidated Linux Host. The package remains a branch candidate.
+[Rocky build 49964405253](https://github.com/cnoellert/plank/actions/runs/49964405253)
+passed on `4869087e919f1eca6dc7b55d5881ab06869ec977`, based on
+`v1.8.2` at `36d49071c26ec72b4f2ecd24b347605fb08506eb`. This is a
+[virtual display recovery](docs/development/investigations/linux-virtual-display-rollback.md)
+branch candidate. It supersedes the two earlier 1.8.2 recovery candidates.
+Use the matching supervisor and unprivileged position helper together.
 
-- `plank-host-1.8.2-0.codex_host_display_recovery_182_59bb0790.1.el9.x86_64.rpm`
-- RPM SHA-256 `928597e61c06eb251a4d19a01326452bddb06e495cb27e2bd30036e4c8e968cc`
-- Supervisor SHA-256 `10c4c95b0352099cab05588e4bb6b8127bdf311031fa9d617bbc64f5d0d60167`
+- `plank-host-1.8.2-0.codex_host_display_recovery_182_position_c5ee3005.1.el9.x86_64.rpm`
+- RPM SHA-256 `780cd76b380cc40908b68677816f960dc5bcaba0f42c773cefab3d9f1db16250`
+- Supervisor SHA-256 `1bea2d2c4569d4c5706056419aace874160c33b12805bf51b8f908fa94907d8e`
+- Position helper SHA-256 `a9b9e4bffeba091aaa04813767cdc2b904a63a41e3c0d20d171d8aa59512d0f1`
 
-The Rocky package job passed all 135 virtual display checks. The same
-fixture passed locally with and without sanitizers. The archive, manifest,
-RPM header and payload digests, runtime version and commit, recovery
-diagnostics, packaged display helper and both generated EDIDs were checked.
-Installation and NVIDIA session acceptance remain pending. Verify virtual
-startup and a live layout change in an existing login on an idle test Host.
-Keep forced display failures in the synthetic tests.
+The Rocky build passed 173 rollback checks. The same fixture passed locally
+with and without sanitizers. The archive, manifest, RPM payload, source
+identity and generated EDIDs were verified. All 31 CTest cases passed on
+the Rocky 9.7 test workstation. The installed Host retained its certificate,
+identity and virtual startup after reboot. Preserve site-specific NVIDIA
+connector mappings when upgrading or downgrading.
+
+On an RTX 4090, a live RandR harness exercised single 2560 × 1600 and dual
+1920 × 1080 layouts in one X11 login. Both returns reproduced the origin
+shift. The packaged helper restored the original centered 1920 × 1080
+position in the larger framebuffer. Independent observations matched the
+saved layout. Offline replay through the production transaction verified
+the recovery sequence. Forced failures remain confined to fixtures.
+
+Full hardware acceptance remains open. The Host initialized NvFBC and NVENC,
+but the separate inventory lacked Capture SDK 9, FFmpeg tools and a physical
+tablet. DRM modesetting was disabled. Verify authenticated Client reconnects
+and check the supervisor result if a live layout change fails naturally.
 
 | Linux Host external source under `third-party/` | Verified commit |
 | --- | --- |

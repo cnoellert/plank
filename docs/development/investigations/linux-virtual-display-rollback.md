@@ -38,8 +38,8 @@ a replacement resolution or repeats the failed request.
 Restoration is tied to the same active user login, display environment, X socket
 and authority-file identity. Replaced EDIDs, connector changes, unrelated output
 changes, lost session ownership or unreadable observations refuse a stale
-restore. These checks bound recovery; they cannot make multiple external RandR
-operations atomic or recover an unavailable X server. A failed restoration is
+restore. These checks bound recovery. Separate RandR operations remain non-atomic
+and require a working X server. A failed restoration is
 reported explicitly. The request still fails when the previous desktop is
 recovered, so a failed requested layout is never reported as successful.
 
@@ -58,8 +58,17 @@ partial command failure, false success, malformed output, failed restoration,
 identity changes and loss of ownership during each observation.
 
 The full Rocky Host build runs the same fixture before packaging and reports
-`host_virtual_display_rollback_gate=pass`. The installed hardware check still
-requires an idle test workstation with independent console access. Record
-the original layout, exercise supported single and dual transitions in the
-same login, return to the original layout, and check it independently after
-disconnecting. Keep forced blank-screen and ownership failures in fixtures.
+`host_virtual_display_rollback_gate=pass`. The installed test used a Rocky 9.7 RTX
+4090 workstation with a centered 1920 × 1080 primary and an inactive,
+visible secondary. Both single 2560 × 1600 and dual 1920 × 1080 transitions
+were exercised in the same X11 login. Returning to the boot layout through
+`xrandr` put the primary at the origin each time. The packaged position
+helper restored the exact offset. Subsequent reads matched the full starting
+snapshot. An offline replay of these observations verified the production
+rollback path with one restore and one position correction per layout.
+
+For an authenticated session check, use a reserved idle workstation with
+independent console access. Verify picture, input and reconnect in the same
+login, then check the layout independently after disconnecting. A successful
+switch alone does not verify recovery during a failed client request. Keep
+forced blank-screen and ownership failures in fixtures.
