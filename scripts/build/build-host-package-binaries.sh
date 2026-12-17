@@ -468,6 +468,11 @@ rg -Fq 'packaging/host/linux/pam/plank-host' \
   "${repo_dir}/scripts/package/build-host-rpm.sh"
 echo "host_auth_group_absence_gate=pass"
 
+# Exercise live layout recovery without starting a display server.
+CXX=/opt/rh/gcc-toolset-14/root/usr/bin/g++ \
+  bash "$repo_dir/tests/display/test-virtual-display-transition.sh"
+echo "host_virtual_display_rollback_gate=pass"
+
 # Exercise the actual Unix descriptor protocol before producing a package;
 # source-token checks alone cannot detect FD leaks or ancillary truncation.
 # This includes the production PAM header and must use the Host's C++23 mode.

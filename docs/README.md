@@ -45,6 +45,8 @@
   investigates preserving webcam and microphone device payloads through transport.
   [Installed media reader](development/investigations/installed-media-reader.md)
   describes bounded application checks for the production camera and microphone.
+  [Linux virtual-display recovery](development/investigations/linux-virtual-display-rollback.md)
+  covers verified live mode changes, rollback and pre-installation checks.
   [Sender-window recovery](development/investigations/sender-window-recovery.md)
   records delayed-acknowledgment comparisons and remaining live-session gates.
   [Tangent panel forwarding](development/plans/tangent-panel-forwarding.plan)
