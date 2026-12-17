@@ -20,6 +20,15 @@ secondary may be hidden or connected and inactive. Recovery preserves its
 original visibility and the primary position. A new single-output request
 still requires the exact framebuffer, origin and hidden secondary.
 
+On Rocky 9, `xrandr` can place a single monitor at the origin despite a
+nonzero `--pos`. If the restore command succeeds and only that offset
+differs, the supervisor checks ownership again and runs
+`plank-display-recenter` as the session user. The helper checks the current
+framebuffer, primary output, mode dimensions and single active controller.
+It sets the controller position through RandR without changing the mode or
+enabling another output. A fresh snapshot must match the saved layout.
+No other mismatch qualifies for a position adjustment.
+
 The requested command runs once. Its exit status and a fresh topology read
 must both agree with the request. On failure, including a command that leaves
 no active outputs, the supervisor attempts the captured layout once and

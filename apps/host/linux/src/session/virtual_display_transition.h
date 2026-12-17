@@ -228,16 +228,38 @@ namespace plank::session::virtual_display {
   /** @brief Distinguish a verified change, refused change and each recovery outcome. */
   enum class result_t { applied, no_snapshot, ownership_changed, scope_changed, restored, restore_failed };
 
+  /** @brief Ignore only hidden DP-2's advisory connection status. */
+  inline snapshot_t comparable(snapshot_t snapshot) {
+    for (auto &output : snapshot.outputs) {
+      if (output.name == "DP-2" && output.non_desktop == 1) output.connected = false;
+    }
+    return snapshot;
+  }
+
+  /** @brief xrandr can shift a single centered output to the origin even with --pos. */
+  inline bool lost_center(const snapshot_t &expected, const snapshot_t &actual) {
+    auto origin = expected;
+    for (auto &output : origin.outputs) {
+      if (output.name == "DP-2" && output.width) return false;
+      if (output.name == "DP-0") {
+        if (!output.x && !output.y) return false;
+        output.x = output.y = 0;
+      }
+    }
+    return actual == origin;
+  }
+
   /** @brief Apply once and restore once on failure, always checking authority and observations.
    * @param owned Revalidates the same active user session and X-server identity.
    * @param observe Returns a fresh bounded RandR snapshot, including an empty desktop.
    * @param apply Runs the requested display command exactly once.
    * @param matches Validates the requested result rather than trusting command exit status.
    * @param restore Runs argv for the captured layout, never a guessed safe mode.
+   * @param recenter Completes a single-output restore if only the offset was lost.
    * @return Verified outcome; ownership/scope changes never receive stale restoration.
    */
-  template<class Owned, class Observe, class Apply, class Matches, class Restore>
-  result_t transition(Owned owned, Observe observe, Apply apply, Matches matches, Restore restore) {
+  template<class Owned, class Observe, class Apply, class Matches, class Restore, class Recenter>
+  result_t transition(Owned owned, Observe observe, Apply apply, Matches matches, Restore restore, Recenter recenter) {
     if (!owned()) return result_t::ownership_changed;
     const auto before = observe();
     if (!owned()) return result_t::ownership_changed;
@@ -257,14 +279,18 @@ namespace plank::session::virtual_display {
     if (!owned()) return result_t::ownership_changed;
     if (!verified) return result_t::restore_failed;
     if (!same_scope(*before, *verified)) return result_t::scope_changed;
-    // Connected is advisory for hidden DP-2; geometry/properties/primary must be exact.
-    auto expected = *before;
-    auto actual = *verified;
-    for (auto *snapshot : {&expected, &actual}) {
-      for (auto &output : snapshot->outputs) {
-        if (output.name == "DP-2" && output.non_desktop == 1) output.connected = false;
-      }
-    }
-    return restored && usable(actual) && actual == expected ? result_t::restored : result_t::restore_failed;
+    if (!restored || !usable(*verified)) return result_t::restore_failed;
+    const auto expected = comparable(*before);
+    const auto actual = comparable(*verified);
+    if (actual == expected) return result_t::restored;
+    if (!lost_center(expected, actual)) return result_t::restore_failed;
+    if (!owned()) return result_t::ownership_changed;
+    const bool positioned = recenter(*before);
+    if (!owned()) return result_t::ownership_changed;
+    const auto final_state = observe();
+    if (!owned()) return result_t::ownership_changed;
+    if (!final_state) return result_t::restore_failed;
+    if (!same_scope(*before, *final_state)) return result_t::scope_changed;
+    return positioned && comparable(*final_state) == expected ? result_t::restored : result_t::restore_failed;
   }
 } // namespace plank::session::virtual_display

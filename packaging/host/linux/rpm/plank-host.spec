@@ -104,6 +104,7 @@ echo 'You must reboot this workstation to complete the PLANK Host installation.'
 /usr/bin/plank-host
 /usr/libexec/plank/plank-host
 /usr/libexec/plank/plank-host-supervisor
+/usr/libexec/plank/plank-display-recenter
 /usr/libexec/plank/plank-pam-broker
 /usr/libexec/plank/plank-host-certificate
 /usr/libexec/plank/plank-host-state

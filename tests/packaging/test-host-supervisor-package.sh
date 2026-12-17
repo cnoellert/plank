@@ -74,6 +74,9 @@ if rg -q '%h|graphical-session.target' "$unit"; then
 fi
 
 rg -Fq '/usr/libexec/plank/plank-host-supervisor' "$spec"
+rg -Fxq '/usr/libexec/plank/plank-display-recenter' "$spec"
+rg -Fq 'install -D -m 0755 "$build_dir/plank-display-recenter"' "$builder"
+rg -Fq '/usr/libexec/plank/plank-display-recenter' "$repo_dir/apps/host/linux/src/session/host_supervisor.cpp"
 rg -Fq '/usr/libexec/plank/plank-pam-broker' "$spec"
 if rg -q '/usr/bin/plank-(host-supervisor|pam-broker)' \
   "$unit" "$pam_unit" "$spec" "$builder"; then

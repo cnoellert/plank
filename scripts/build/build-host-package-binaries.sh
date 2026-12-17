@@ -1048,7 +1048,7 @@ env \
   -DPLANK_TRANSPORT_DIR="$plank_transport_dir" \
   -DPLANK_TRANSPORT_CARGO_FEATURES="$plank_transport_cargo_features"
 cmake --build "$build_dir" --parallel "$build_jobs" \
-  --target sunshine plank-pam-broker plank-host-supervisor
+  --target sunshine plank-pam-broker plank-host-supervisor plank-display-recenter
 
 if [[ $development == false ]]; then
   # Exercise the exact compiled transport policy, including real FEC/UDP and

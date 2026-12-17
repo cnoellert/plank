@@ -98,6 +98,14 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
             RUNTIME DESTINATION bin
             COMPONENT sunshine)
 
+    # Keep the X11 connection in a separate, unprivileged session process.
+    find_package(X11 REQUIRED COMPONENTS Xrandr)
+    add_executable(plank-display-recenter "${CMAKE_SOURCE_DIR}/src/session/display_recenter.cpp")
+    target_link_libraries(plank-display-recenter PRIVATE X11::Xrandr X11::X11)
+    target_compile_options(plank-display-recenter PRIVATE ${SUNSHINE_COMPILE_OPTIONS})
+    target_link_options(plank-display-recenter PRIVATE ${SUNSHINE_LINK_OPTIONS})
+    install(TARGETS plank-display-recenter RUNTIME DESTINATION bin COMPONENT sunshine)
+
     add_executable(plank-host-supervisor
             "${CMAKE_SOURCE_DIR}/src/session/host_supervisor.cpp"
             "${CMAKE_SOURCE_DIR}/src/session/session_context.cpp"

@@ -49,6 +49,7 @@ namespace {
   constexpr std::string_view display_prepare_path =
     "/usr/libexec/plank/plank-display-prepare";
   constexpr std::string_view xrandr_path = "/usr/bin/xrandr";
+  constexpr std::string_view recenter_path = "/usr/libexec/plank/plank-display-recenter";
   constexpr std::string_view nvidia_settings_path = "/usr/bin/nvidia-settings";
   constexpr std::string_view display_overlay_path =
     "/etc/X11/xorg.conf.d/99-plank-headless.conf";
@@ -960,6 +961,13 @@ namespace {
       [&](const std::vector<std::string> &arguments) {
         return run_bounded_user_command(
           xrandr_path, arguments, std::chrono::seconds {10}, *account, environment
+        );
+      },
+      [&](const display::snapshot_t &saved) {
+        const auto primary = display::find(saved, "DP-0");
+        return primary && run_bounded_user_command(
+          recenter_path, {std::to_string(saved.width) + "x" + std::to_string(saved.height), primary->mode},
+          std::chrono::seconds {5}, *account, environment
         );
       }
     );

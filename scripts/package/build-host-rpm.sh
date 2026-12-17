@@ -55,6 +55,8 @@ install -D -m 0755 "$build_dir/plank-pam-broker" \
   "$payload_dir/usr/libexec/plank/plank-pam-broker"
 install -D -m 0755 "$build_dir/plank-host-supervisor" \
   "$payload_dir/usr/libexec/plank/plank-host-supervisor"
+install -D -m 0755 "$build_dir/plank-display-recenter" \
+  "$payload_dir/usr/libexec/plank/plank-display-recenter"
 install -D -m 0755 "$repo_dir/packaging/host/linux/bin/plank-host" \
   "$payload_dir/usr/bin/plank-host"
 install -D -m 0755 "$repo_dir/packaging/host/linux/bin/plank-host-certificate" \
@@ -163,6 +165,7 @@ rpm -qpl "$rpm_file" >/dev/null
 rpm -qpR "$rpm_file" | rg -q 'libX11\.so\.6'
 rpm -qpl "$rpm_file" | rg -q '/usr/lib/modules-load\.d/plank\.conf$'
 rpm -qpl "$rpm_file" | rg -q '/usr/libexec/plank/plank-host-supervisor$'
+rpm -qpl "$rpm_file" | rg -q '/usr/libexec/plank/plank-display-recenter$'
 rpm -qpl "$rpm_file" | rg -q '/usr/libexec/plank/plank-pam-broker$'
 if rpm -qpl "$rpm_file" | rg -q \
   '/usr/bin/plank-(host-supervisor|pam-broker)$'; then

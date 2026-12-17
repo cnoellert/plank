@@ -64,10 +64,12 @@ namespace {
     std::optional<display::snapshot_t> state = original;
     display::snapshot_t target = parsed(fixture(true));
     bool owner = true, apply_ok = true, restore_ok = true, restore_geometry = true;
-    int applies = 0, restores = 0, observations = 0;
+    int applies = 0, restores = 0, observations = 0, recenters = 0;
+    bool recenter_ok = true;
     std::function<void(rig_t &)> during_apply;
     std::function<void(rig_t &)> during_observe;
     std::function<void(rig_t &)> during_restore;
+    std::function<void(rig_t &)> during_recenter;
     std::vector<std::string> restored_argv;
 
     display::result_t run() {
@@ -91,6 +93,12 @@ namespace {
           if (restore_geometry) state = original;
           if (during_restore) during_restore(*this);
           return restore_ok;
+        },
+        [&](const auto &saved) {
+          ++recenters;
+          state = saved;
+          if (during_recenter) during_recenter(*this);
+          return recenter_ok;
         }
       );
     }
@@ -193,6 +201,59 @@ namespace {
       check(rig.restores == 1 && rig.restored_argv == expected, "one centered rollback after false success");
       check(outcome == (exact ? display::result_t::restored : display::result_t::restore_failed),
             "rollback checks secondary visibility independently of active geometry");
+      check(!rig.recenters, "no offset helper for exact placement or wrong visibility");
+    }
+
+    // Rocky's xrandr normalizes the position of a lone enabled output.
+    using result = display::result_t;
+    rig_t origin;
+    origin.state = origin.original = initial;
+    origin.apply_ok = false;
+    origin.during_restore = [](auto &r) {
+      r.state->outputs[0].x = r.state->outputs[0].y = 0;
+    };
+    {
+      auto rig = origin;
+      check(rig.run() == result::restored && rig.state == initial && rig.observations == 4 &&
+            rig.recenters == 1 && rig.restores == 1, "normalized single position repaired and verified once");
+    }
+    {
+      auto rig = origin;
+      rig.restore_ok = false;
+      check(rig.run() == result::restore_failed && !rig.recenters, "failed xrandr exit blocks position helper");
+    }
+    {
+      auto rig = origin;
+      rig.during_observe = [](auto &r) { if (r.observations == 3) r.state->outputs[0].rate = "59.94"; };
+      check(rig.run() == result::restore_failed && !rig.recenters, "no position helper for changed timing");
+    }
+    {
+      auto rig = origin;
+      rig.recenter_ok = false;
+      check(rig.run() == result::restore_failed && rig.recenters == 1, "position command success required");
+    }
+    {
+      auto rig = origin;
+      rig.during_recenter = origin.during_restore;
+      check(rig.run() == result::restore_failed && rig.recenters == 1, "unchanged origin fails without looping");
+    }
+    for (int n : {3, 4}) {
+      auto rig = origin;
+      rig.during_observe = [=](auto &r) { if (r.observations == n) r.owner = false; };
+      check(rig.run() == result::ownership_changed && rig.recenters == n - 3, "ownership guards positioning");
+      rig = origin;
+      rig.during_observe = [=](auto &r) { if (r.observations == n) r.state->outputs[0].edid[0] = 'f'; };
+      check(rig.run() == result::scope_changed && rig.recenters == n - 3, "scope guards positioning");
+    }
+    {
+      auto rig = origin;
+      rig.during_recenter = [](auto &r) { r.owner = false; };
+      check(rig.run() == result::ownership_changed && rig.observations == 3, "stop after positioning on lost session");
+    }
+    {
+      auto rig = origin;
+      rig.during_recenter = [](auto &r) { r.state.reset(); };
+      check(rig.run() == result::restore_failed, "missing final observation cannot confirm recovery");
     }
   }
 
