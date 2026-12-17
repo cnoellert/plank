@@ -34,6 +34,37 @@ confirm both releases even though their GitHub release pages are missing.
 For the next release, follow the [changelog and download checks](docs/development/build/release-build-runbook.md#release-recording)
 before publishing. The 1.7.8 downloads and signed checksums are unchanged.
 
+### 1.8.2 Linux Host display recovery candidate
+
+[Rocky build 49955987643](https://github.com/cnoellert/plank/actions/runs/49955987643)
+passed on `a86f46e72f4fe9eefdc46098a76697e3fad6ed08`, based on
+`v1.8.2` at `36d49071c26ec72b4f2ecd24b347605fb08506eb`. This carries the
+[verified live rollback](docs/development/investigations/linux-virtual-display-rollback.md)
+into the consolidated Linux Host. The package remains a branch candidate.
+
+- `plank-host-1.8.2-0.codex_host_display_recovery_182_59bb0790.1.el9.x86_64.rpm`
+- RPM SHA-256 `928597e61c06eb251a4d19a01326452bddb06e495cb27e2bd30036e4c8e968cc`
+- Supervisor SHA-256 `10c4c95b0352099cab05588e4bb6b8127bdf311031fa9d617bbc64f5d0d60167`
+
+The Rocky package job passed all 135 virtual display checks. The same
+fixture passed locally with and without sanitizers. The archive, manifest,
+RPM header and payload digests, runtime version and commit, recovery
+diagnostics, packaged display helper and both generated EDIDs were checked.
+Installation and NVIDIA session acceptance remain pending. Verify virtual
+startup and a live layout change in an existing login on an idle test Host.
+Keep forced display failures in the synthetic tests.
+
+| Linux Host external source under `third-party/` | Verified commit |
+| --- | --- |
+| `Simple-Web-Server` | `546895a93a29062bb178367b46c7afb72da9881e` |
+| `build-deps/third-party/FFmpeg/FFmpeg` | `76c070aa057b590b75343e848f8b98b03c496572` |
+| `build-deps/third-party/FFmpeg/Vulkan-Headers` | `ca4ece43971296ea761ab4d80425b2bdc142db71` |
+| `build-deps/third-party/FFmpeg/Vulkan-Loader` | `6e44707543b06978419e7e702f32aed9f6928b0f` |
+| `build-deps/third-party/FFmpeg/nv-codec-headers` | `e844e5b26f46bb77479f063029595293aa8f812d` |
+| `doxyconfig` | `e552f7c9f00cd0cf24764a37d0905935b3d2c188` |
+| `googletest` | `52eb8108c5bdec04579160ae17225d66034bd723` |
+| `lizardbyte-common` | `f9d91e1d29b7473f58e43acde4579da4e56c4abe` |
+
 ### 1.8.2 performance statistics
 
 The [desktop build](https://github.com/instinctual/plank/actions/runs/49378027886)
