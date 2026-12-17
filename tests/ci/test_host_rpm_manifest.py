@@ -13,6 +13,7 @@ FILES = """/usr/lib/modules-load.d/plank.conf
 /usr/libexec/plank/plank-host-certificate
 /usr/libexec/plank/plank-host-state
 /usr/libexec/plank/plank-display-prepare
+/usr/libexec/plank/plank-display-recenter
 /usr/share/licenses/plank-host/LICENSE-Kyber-AGPLv3
 /usr/share/licenses/plank-host/LICENSE-Kyber-Notice
 /usr/lib/systemd/system/plank-host.service
@@ -70,6 +71,10 @@ readelf() { printf '%s\\n' 'Shared library: libX11.so.6'; }
                      '/usr/share/plank/apps.json'):
             with self.subTest(path=path):
                 self.assertNotEqual(self.check_manifest(FILES + path + '\n').returncode, 0)
+
+    def test_missing_display_recenter_is_rejected(self):
+        self.assertNotEqual(self.check_manifest(FILES.replace(
+            '/usr/libexec/plank/plank-display-recenter\n', '')).returncode, 0)
 
     def test_missing_edid_and_extra_edid_are_rejected(self):
         self.assertNotEqual(self.check_manifest(FILES.replace(
