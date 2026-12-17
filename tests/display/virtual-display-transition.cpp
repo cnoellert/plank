@@ -148,6 +148,54 @@ namespace {
     check(!display::usable(unknown), "framebuffer beyond qualified virtual canvas refused");
   }
 
+  /** @brief A centered boot desktop can leave its unused connector available. */
+  void centered_desktop_tests() {
+    auto text = replace(fixture(), "1920 x 1080,", "8192 x 2160,");
+    text = replace(text, "1920x1080+0+0", "1920x1080+3136+540");
+    text = replace(text, "DP-2 disconnected", "DP-2 connected");
+    text = replace(text, "non-desktop: 1", "non-desktop: 0");
+    const auto initial = parsed(text);
+    check(display::usable(initial), "centered boot layout can be captured");
+    check(!display::matches_request(initial, "single", "1920x1080", "", -1),
+          "larger boot framebuffer cannot satisfy a new single request");
+    const std::vector<std::string> expected {
+      "--fb", "8192x2160", "--output", "DP-0", "--mode", "1920x1080", "--rate", "60.00",
+      "--pos", "3136x540", "--primary", "--set", "non-desktop", "0",
+      "--output", "DP-2", "--off", "--set", "non-desktop", "0"
+    };
+    check(display::restore_arguments(initial) == expected, "exact centered position and unused connector restored");
+    auto changed = initial;
+    changed.outputs[0].x++;
+    check(!display::usable(changed), "arbitrary offset refused");
+    changed = initial;
+    changed.outputs[0].y--;
+    check(!display::usable(changed), "arbitrary vertical placement refused");
+    changed = parsed(fixture(true));
+    changed.outputs[0].y++;
+    check(!display::usable(changed), "dual layout must remain top aligned");
+    changed = initial;
+    changed.outputs[2].connected = false;
+    check(!display::usable(changed), "unhidden disconnected secondary refused");
+    changed = initial;
+    changed.outputs[2].non_desktop = 1;
+    check(display::usable(changed), "centered desktop with hidden secondary is restorable");
+    changed = initial;
+    changed.outputs[0].x = changed.outputs[0].y = 0;
+    changed.width = 1920; changed.height = 1080;
+    check(display::usable(changed) && !display::matches_request(changed, "single", "1920x1080", "", -1),
+          "new single request must actually hide secondary even at exact geometry");
+    for (const bool exact : {false, true}) {
+      rig_t rig;
+      rig.state = rig.original = initial;
+      rig.during_apply = [](auto &r) { r.state = blank(r.original); };
+      if (!exact) rig.during_restore = [](auto &r) { r.state->outputs[2].non_desktop = 1; };
+      const auto outcome = rig.run();
+      check(rig.restores == 1 && rig.restored_argv == expected, "one centered rollback after false success");
+      check(outcome == (exact ? display::result_t::restored : display::result_t::restore_failed),
+            "rollback checks secondary visibility independently of active geometry");
+    }
+  }
+
   void transaction_tests() {
     using result = display::result_t;
     {
@@ -246,7 +294,7 @@ namespace {
 }
 
 int main() {
-  try { parser_tests(); transaction_tests(); }
+  try { parser_tests(); centered_desktop_tests(); transaction_tests(); }
   catch (const std::exception &error) {
     std::cerr << "Virtual display rollback FAIL: " << error.what() << '\n'; return 1;
   }

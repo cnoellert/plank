@@ -14,8 +14,11 @@ mode, refresh rate, primary output, framebuffer, EDIDs and `non-desktop`
 properties. Unknown active outputs, rotation, unsupported modes, incomplete
 identity data and unrecognized geometry refuse the change before mutation.
 An existing virtual framebuffer larger than its active modes is preserved
-exactly, within the configured 8192 by 2160 ceiling. Verification of a newly
-requested layout still requires its exact requested framebuffer dimensions.
+exactly, within the configured 8192 by 2160 ceiling. A single active output
+may be at the origin or exactly centered in the boot framebuffer. The unused
+secondary may be hidden or connected and inactive. Recovery preserves its
+original visibility and the primary position. A new single-output request
+still requires the exact framebuffer, origin and hidden secondary.
 
 The requested command runs once. Its exit status and a fresh topology read
 must both agree with the request. On failure, including a command that leaves

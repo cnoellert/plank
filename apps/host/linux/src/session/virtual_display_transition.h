@@ -153,16 +153,25 @@ namespace plank::session::virtual_display {
     int active = 0, right = 0, height = 0;
     for (const auto &output : snapshot.outputs) {
       if (!output.width) continue;
-      if ((output.name != "DP-0" && output.name != "DP-2") || output.y != 0 ||
+      if ((output.name != "DP-0" && output.name != "DP-2") ||
           (output.primary && output.name != "DP-0") || output.non_desktop != 0) return false;
       const auto mode = topology::virtual_mode_size(output.mode);
       if (mode.width != output.width || mode.height != output.height || output.rate.empty()) return false;
       ++active; right = std::max(right, output.x + output.width);
-      height = std::max(height, output.height);
+      height = std::max(height, output.y + output.height);
     }
-    if (active == 1 && (first->x != 0 || second->primary || second->non_desktop != 1)) return false;
-    if (active == 2 && !((first->x == 0 && second->x == first->width) ||
-                        (second->x == 0 && first->x == second->width))) return false;
+    if (active == 1) {
+      // Xorg can center a single monitor in its larger boot framebuffer.
+      // Some desktops leave the unused second connector visible to RandR.
+      const bool origin = first->x == 0 && first->y == 0;
+      const bool centered = 2 * first->x == snapshot.width - first->width &&
+                            2 * first->y == snapshot.height - first->height;
+      const bool available = second->connected && second->non_desktop == 0;
+      if ((!origin && !centered) || second->primary ||
+          (!available && second->non_desktop != 1)) return false;
+    } else if (first->y != 0 || second->y != 0 ||
+               !((first->x == 0 && second->x == first->width) ||
+                 (second->x == 0 && first->x == second->width))) return false;
     // Xorg's configured virtual framebuffer may exceed the active modes.
     // Preserve that observed size for rollback; a requested result is stricter.
     return right <= snapshot.width && height <= snapshot.height &&
@@ -212,7 +221,8 @@ namespace plank::session::virtual_display {
     const auto right_output = find(snapshot, right ? "DP-0" : "DP-2");
     if (left_output->mode != mode_1 || left_output->x != 0 || std::stod(left_output->rate) != 60) return false;
     return dual ? (right_output->mode == mode_2 && right_output->x == left_output->width &&
-                   std::stod(right_output->rate) == 60) : right_output->width == 0;
+                   std::stod(right_output->rate) == 60) :
+                  (right_output->width == 0 && right_output->non_desktop == 1);
   }
 
   /** @brief Distinguish a verified change, refused change and each recovery outcome. */
@@ -250,8 +260,11 @@ namespace plank::session::virtual_display {
     // Connected is advisory for hidden DP-2; geometry/properties/primary must be exact.
     auto expected = *before;
     auto actual = *verified;
-    for (auto &output : expected.outputs) if (output.name == "DP-2") output.connected = false;
-    for (auto &output : actual.outputs) if (output.name == "DP-2") output.connected = false;
+    for (auto *snapshot : {&expected, &actual}) {
+      for (auto &output : snapshot->outputs) {
+        if (output.name == "DP-2" && output.non_desktop == 1) output.connected = false;
+      }
+    }
     return restored && usable(actual) && actual == expected ? result_t::restored : result_t::restore_failed;
   }
 } // namespace plank::session::virtual_display
